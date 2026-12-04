@@ -7,7 +7,7 @@
         {%- for l_iso_pair, l_pair_options in grouped_items -%}
             <li class="visible-thin visible-mid hidden-desktop hidden-tablet {%- if l_iso_pair[0] == _from and l_iso_pair[1] == _to %} active{% endif -%}">
                 <a href="{{ url_for('.canonical_root_search_pair', _from=l_iso_pair[0], _to=l_iso_pair[1]) }}" class="block_title">
-                    <span>{{ l_iso_pair[0]|iso_to_i18n }} &rarr; {{ l_iso_pair[1]|iso_to_i18n }}</span>
+                    <span>{{ l_iso_pair|pair_label }}</span>
                 </a>
             </li>
 
@@ -31,7 +31,7 @@
     {% for l_iso_pair, l_pair_options in language_pairs.items() %}
         <li class="visible-thin visible-mid hidden-desktop hidden-tablet {%- if l_iso_pair[0] == _from and l_iso_pair[1] == _to %} active{% endif -%}">
             <a href="{{ url_for('.canonical_root_search_pair', _from=l_iso_pair[0], _to=l_iso_pair[1]) }}">
-                <span>{{ l_iso_pair[0]|iso_to_i18n }} → {{ l_iso_pair[1]|iso_to_i18n }}</span>
+                <span>{{ l_iso_pair|pair_label }}</span>
             </a></li>
             {% if l_pair_options.input_variants %}
                 {% for l_variant in l_pair_options.input_variants %}

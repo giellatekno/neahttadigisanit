@@ -51,7 +51,7 @@
                 {% if current_variant_options %}
                     <span>{{ _from|iso_to_i18n }} ({{ gettext(current_variant_options.description) }}) → {{ _to|iso_to_i18n }}</span>
                 {% else %}
-                    <span>{{ _from|iso_to_i18n }} → {{ _to|iso_to_i18n }}</span>
+                    <span>{{ (_from, _to)|pair_label }}</span>
                 {% endif %}
               {% elif display_swap %}
                     <span>{{ _from|iso_to_i18n }} </span>

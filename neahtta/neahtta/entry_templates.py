@@ -62,11 +62,20 @@ class TemplateConfig:
         "analyses.template",
         "entry.template",
         "paradigm.template",
+        "definition_dict_entry.template",
     ]
     # Templates in this list will not be rendered on every other page load
     no_subview_rendering = [
         "detail_search_form.template",
+        "definition_dict_entry.template",
+        "definition_dict_detail_entry.template",
     ]
+    # Definition (monolingual) dictionaries render their entries with their
+    # own main templates, in place of these.
+    definition_dict_templates = {
+        "entry.template": "definition_dict_entry.template",
+        "detail_entry.template": "definition_dict_detail_entry.template",
+    }
 
     def __init__(self, app=None, debug=False, cache=True):
         self.debug = debug
@@ -254,6 +263,16 @@ class TemplateConfig:
 
         from flask import g
 
+        no_subview_rendering = self.no_subview_rendering
+        if self._app.config.is_definition_dictionary(g._from, g._to):
+            template = self.definition_dict_templates.get(template, template)
+            # The translation dictionary main templates would otherwise be
+            # rendered as subviews, and they can't handle definition entries
+            no_subview_rendering = [
+                *no_subview_rendering,
+                *self.definition_dict_templates.keys(),
+            ]
+
         tpl = self.get_template(language, template)
         is_still_renderable = template in self.errorable_templates
         error_tpl = self.get_template(language, "template_error.template")
@@ -300,7 +319,7 @@ class TemplateConfig:
             if (
                 k != template
                 and k.endswith(".template")
-                and k not in self.no_subview_rendering
+                and k not in no_subview_rendering
             ):
                 try:
                     rendered[k.replace(".template", "")] = t.render(**context)

@@ -1,0 +1,61 @@
+{# Detail page entry template for definition (monolingual) dictionaries,
+   used in place of `detail_entry.template` when the dictionary has
+   `type: definition` in the config. See `definition_dict.macros`.
+
+   As with detail_entry.template, everything must be within:
+
+       <div class="row-fluid entry_row" />
+#}
+
+{%- import "definition_dict.macros" as dd with context -%}
+{%- from "tts.macro" import tts_button with context -%}
+
+{%- set lemma = lexicon_entry|xpath('lg/l')|first|text %}
+
+<div class="row-fluid entry_row">
+    <div class="span9 lexeme">
+        {% if lexicon_entry|count > 0 %}
+            <div class="pull-right hidden-phone floatingparadigm">
+                {% if current_app_config.paradigm_layouts and layout %}
+                    {{- rendered_templates.paradigm_layouts|safe -}}
+                {% else %}
+                    {{- rendered_templates.paradigm|safe -}}
+                {% endif %}
+            </div>
+            <p class="lead">
+                {{- dd.head(lexicon_entry) -}}
+                {% if _from in dd.tts_langs %}{{ tts_button(lemma, _from) }}{% endif %}
+            </p>
+            {{ dd.definitions(lexicon_entry) }}
+            {{ dd.idioms(lexicon_entry) }}
+            <div class="span3 visible-phone hidden-tablet hidden-desktop floatingparadigm">
+                <div class="row-fluid">
+                    <div class="span6">
+                        <button href="#"
+                                class="btn btn-info pull-right"
+                                data-toggle="collapse"
+                                data-target="#paradigm-{{ lexicon_entry|hash_node }}"
+                                type="button"
+                                lang="{{ current_locale }}">
+                            {% trans %}Paradigm{% endtrans %}
+                        </button>
+                    </div>
+                    <div class="span6">
+                        <div class="paradigm-expanded collapse" id="paradigm-{{ lexicon_entry|hash_node }}">
+                            {% if current_app_config.paradigm_layouts and layout %}
+                                {{- rendered_templates.paradigm_layouts|safe -}}
+                            {% else %}
+                                {{- rendered_templates.paradigm|safe -}}
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+            </div>
+        {% else %}&nbsp;{% endif %}
+    </div>
+    <div class="span3 hidden-phone">
+        {{- rendered_templates.analyses|safe -}}
+    </div>
+</div>
+
+{# vim: set ts=4 sw=4 tw=72 syntax=jinja : #}

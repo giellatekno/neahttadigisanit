@@ -172,6 +172,10 @@ class DictionaryView(MethodView):
 
         # TODO: move this to config object.
 
+        # A definition dictionary is its own "reverse" (source == target)
+        if current_app.config.is_definition_dictionary(_from, _to):
+            return False
+
         _, orig_pair_opts = current_app.config.resolve_original_pair(_from, _to)
         _r_from, _r_to = orig_pair_opts.get("swap_from"), orig_pair_opts.get("swap_to")
         reverse_exists = current_app.config.dictionaries.get((_r_from, _r_to), False)
@@ -218,6 +222,10 @@ class IndexSearchPage(DictionaryView, AppViewSettingsMixin):
         reverse_exists = current_app.config.dictionaries.get(
             (self.default_to, self.default_from), False
         )
+        if current_app.config.is_definition_dictionary(
+            self.default_from, self.default_to
+        ):
+            reverse_exists = False
 
         (
             current_pair_settings,
@@ -320,8 +328,14 @@ class SearchResult:
 
         mlex: MorphoLexicon = current_app.morpholexicon
 
-        lemma_elt = node.xpath("./lg/l")[0]
-        lemma = lemma_elt.xpath("string(normalize-space(./text()))")
+        # An entry may have several lemmas (spelling variants, e.g.
+        # <l>firtet</l><l>virtet</l> in dict-sme). Generate the paradigm of
+        # the one that was analysed, if any, otherwise of the first.
+        lemmas = [
+            l.xpath("string(normalize-space(./text()))") for l in node.xpath("./lg/l")
+        ]
+        analysed = {getattr(a, "lemma", None) for a in morph_analyses or []}
+        lemma = next((l for l in lemmas if l in analysed), lemmas[0])
 
         paradigm_from_file, paradigm_template = mlex.paradigms.get_paradigm(
             g._from, node, morph_analyses, return_template=True
@@ -883,7 +897,10 @@ class DetailedLanguagePairSearchView(DictionaryView, SearcherMixin):
             pos_up = pos_filter.upper()
             entries = filter(lambda d: d["pos"].upper() == pos_up, entries)
         if lemma_match:
-            entries = filter(lambda d: d["lemma"] == self.user_input, entries)
+            # any of the entry's lemmas (spelling variants) may match
+            entries = filter(
+                lambda d: self.user_input in d.get("lemmas", [d["lemma"]]), entries
+            )
 
         return list(entries)
 

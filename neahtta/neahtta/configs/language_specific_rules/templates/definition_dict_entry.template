@@ -1,0 +1,34 @@
+{# Main entry template for definition (monolingual) dictionaries, used in
+   place of `entry.template` (search results) when the dictionary has
+   `type: definition` in the config. See `definition_dict.macros`.
+
+   As with entry.template, everything must be within:
+
+       <div class="row-fluid entry_row" />
+#}
+
+{%- import "lexicon.macros" as macros with context -%}
+{%- import "definition_dict.macros" as dd with context -%}
+{%- from "tts.macro" import tts_button with context -%}
+
+{%- set lemma = lexicon_entry|xpath('lg/l')|first|text %}
+
+<div class="row-fluid entry_row">
+    <div class="span8 lexeme">
+        {% if lexicon_entry|count > 0 %}
+            <p>
+                <a href="{{- macros.lemma_detail_link(lexicon_entry, _from, _to) -}}">
+                    {{- dd.head(lexicon_entry) -}}
+                </a>
+                {% if _from in dd.tts_langs %}{{ tts_button(lemma, _from) }}{% endif %}
+            </p>
+            {{ dd.definitions(lexicon_entry) }}
+            {{ dd.idioms(lexicon_entry) }}
+        {% else %}&nbsp;{% endif %}
+    </div>
+    <div class="span4 hidden-phone lexeme_analyses">
+        {{- rendered_templates.analyses|safe -}}
+    </div>
+</div>
+
+{# vim: set ts=4 sw=4 tw=72 syntax=jinja : #}

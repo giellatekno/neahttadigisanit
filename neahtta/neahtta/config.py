@@ -7,7 +7,12 @@ from pathlib import Path
 from flask import Config
 import yaml
 
-from neahtta.nds_lexicon.lexicon import DEFAULT_XPATHS
+from neahtta.nds_lexicon.lexicon import (
+    DICT_TYPE_DEFINITION,
+    DICT_TYPE_TRANSLATION,
+    DICT_TYPES,
+    default_xpaths_for_type,
+)
 
 # Import configs stuff to register overrides
 # from conf import *
@@ -135,6 +140,14 @@ class DictionaryEntry:
 
         self.dict_source = d.get("dict_source", "")
         self.prepare_script = d.get("prepare_script")
+
+        # "translation" (bilingual, the default) or "definition"
+        # (monolingual, source == target). See DICT_TYPES.
+        self.type = d.get("type", DICT_TYPE_TRANSLATION)
+
+    @property
+    def is_definition(self):
+        return self.type == DICT_TYPE_DEFINITION
 
     @property
     def repo(self):
@@ -576,13 +589,51 @@ class Config(Config):
         return language_pairs
 
     @cached_property
+    def dictionary_types(self):
+        """Map of (source, target) -> dictionary type ("translation" or
+        "definition")."""
+        return {(d.source, d.target): d.type for d in self.dict_entries()}
+
+    @cached_property
+    def borrowed_lemma_attributes(self):
+        """Map of (source, target) -> ((from_source, from_target), [attrs])
+        for definition dictionaries with a `borrow_lemma_attributes` field:
+        attributes on <l> (such as `context`, which selects paradigms and
+        pronoun hints) to copy from another dictionary in the config, for the
+        same lemma and pos. See DefinitionXMLDict.borrow_lemma_attributes()."""
+        borrowed = {}
+        for d in self.yaml["Dictionaries"]:
+            opts = d.get("borrow_lemma_attributes")
+            if opts:
+                borrowed[(d["source"], d["target"])] = (
+                    tuple(opts["from"]),
+                    list(opts["attributes"]),
+                )
+        return borrowed
+
+    def dictionary_type(self, source, target):
+        """Type of the dictionary for the pair (source, target), which may
+        also be an input variant pair (e.g. (SoMe, nob)). None if the pair
+        doesn't exist."""
+        pair = (source, target)
+        if pair not in self.dictionary_types:
+            variant = self.variant_dictionaries.get(pair)
+            if variant:
+                pair = variant["orig_pair"]
+        return self.dictionary_types.get(pair)
+
+    def is_definition_dictionary(self, source, target):
+        return self.dictionary_type(source, target) == DICT_TYPE_DEFINITION
+
+    @cached_property
     def dictionary_options(self):
         dicts = self.yaml["Dictionaries"]
         opts = defaultdict(dict)
         for item in dicts:
             source = item.get("source")
             target = item.get("target")
-            lexicon_options = DEFAULT_XPATHS.copy()
+            dict_type = item.get("type", DICT_TYPE_TRANSLATION)
+            lexicon_options = default_xpaths_for_type(dict_type)
             lexicon_options.update(**item.get("options", {}))
             opts[(source, target)] = lexicon_options
 
@@ -707,6 +758,7 @@ class Config(Config):
                 "korp_search_host": dict_def.get("korp_search_host", False),
                 "korp_options": dict_def.get("korp_options", _default_korp),
                 "link_corpus_parameter": dict_def.get("link_corpus_parameter", ""),
+                "type": dict_def.get("type", DICT_TYPE_TRANSLATION),
             }
             for iso in _lang_isos:
                 _pair_options["langs"][iso] = (_from_langs[iso], _to_langs[iso])
@@ -714,7 +766,7 @@ class Config(Config):
             _pair_options["input_variants"] = validate_variants(
                 self.input_variants.get(key, False), key
             )
-            
+
             if _from == "fin":
                 korp_opts = _pair_options.get("korp_options")
                 korp_opts["bilingual_wordform_search_path"] = (
@@ -824,15 +876,19 @@ class Config(Config):
 
             grouped_pairs = defaultdict(list)
             for p in pairs:
+                # A pair is listed under both its source and its target
+                # language. For definition dictionaries, source and target
+                # are the same language, so only list it once.
                 if p[0][0] in self.minority_languages:
                     grouped_pairs[p[0][0]].append(p)
-                if p[0][1] in self.minority_languages:
+                if p[0][1] in self.minority_languages and p[0][1] != p[0][0]:
                     grouped_pairs[p[0][1]].append(p)
                 if (p[0][0] not in self.minority_languages) and (
                     p[0][1] not in self.minority_languages
                 ):
                     grouped_pairs[p[0][0]].append(p)
-                    grouped_pairs[p[0][1]].append(p)
+                    if p[0][1] != p[0][0]:
+                        grouped_pairs[p[0][1]].append(p)
             # sort by alphabetical order of language name
 
             def lang_name(n):
@@ -1149,6 +1205,40 @@ class Config(Config):
         except jsonschema.exceptions.ValidationError as e:
             print(e, file=sys.stderr)
             print("", file=sys.stderr)
+            sys.exit(f"Validation errors in configuration file: {self.filename}")
+
+        errors = []
+        for d in self.yaml.get("Dictionaries", []):
+            dict_type = d.get("type", DICT_TYPE_TRANSLATION)
+            if dict_type not in DICT_TYPES:
+                errors.append(
+                    f"Dictionary {d.get('source')}-{d.get('target')}: unknown "
+                    f"type {dict_type!r} (must be one of {', '.join(DICT_TYPES)})"
+                )
+            if dict_type == DICT_TYPE_DEFINITION and d.get("source") != d.get("target"):
+                errors.append(
+                    f"Dictionary {d.get('source')}-{d.get('target')}: a "
+                    "definition dictionary is monolingual, so source and "
+                    "target must be the same language"
+                )
+        pairs = {(d.get("source"), d.get("target")) for d in self.yaml["Dictionaries"]}
+        for d in self.yaml.get("Dictionaries", []):
+            borrow = d.get("borrow_lemma_attributes")
+            if not borrow:
+                continue
+            name = f"Dictionary {d.get('source')}-{d.get('target')}"
+            if d.get("type", DICT_TYPE_TRANSLATION) != DICT_TYPE_DEFINITION:
+                errors.append(
+                    f"{name}: borrow_lemma_attributes is only supported for "
+                    "definition dictionaries"
+                )
+            if tuple(borrow["from"]) not in pairs:
+                errors.append(
+                    f"{name}: borrow_lemma_attributes: 'from' "
+                    f"{borrow['from']} is not a dictionary in this config"
+                )
+        if errors:
+            print(*errors, sep="\n", file=sys.stderr)
             sys.exit(f"Validation errors in configuration file: {self.filename}")
 
         # Check things that is hard/impossible to do in the schema validation,

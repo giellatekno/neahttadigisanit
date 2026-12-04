@@ -34,6 +34,30 @@ def register_template_filters(app):
 
         return hash_node(node)
 
+    # Definition (monolingual) dictionaries: parsed <dg> and <ig> of an
+    # entry, see EntryNodeIterator.definition_groups() and .idioms()
+    @app.template_filter()
+    def definition_groups(entry):
+        from neahtta.nds_lexicon.formatters import EntryNodeIterator
+
+        return EntryNodeIterator([]).definition_groups(entry)
+
+    @app.template_filter()
+    def definition_idioms(entry):
+        from neahtta.nds_lexicon.formatters import EntryNodeIterator
+
+        return EntryNodeIterator([]).idioms(entry)
+
+    @app.template_filter()
+    def definition_ref_exists(ref):
+        """Does the entry a <d_ref> (as parsed by definition_groups) points to
+        exist in the current dictionary? Lemma-only entries are hidden in
+        definition dictionaries, so refs may point to entries not shown."""
+        d = current_app.config.lexicon.language_pairs.get((g._from, g._to))
+        if d is None or not hasattr(d, "has_entry"):
+            return True
+        return d.has_entry(ref["lemma"], ref.get("pos"))
+
     @app.template_filter()
     def render_block(template, block):
         """Used to generate doc"""

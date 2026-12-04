@@ -30,12 +30,159 @@ class EntryNodeIterator:
     def l_node(self, entry):
         L = entry.find("lg/l")
         lemma = getattr(L, "text", "")
-        pos = L.get("pos")
+        # In definition dictionaries, pos is on <lg>, shared by all <l>
+        pos = L.get("pos") or entry.find("lg").get("pos")
         context = L.get("context", False)
         typ = L.get("type", False)
         hid = L.get("hid", False)
 
         return lemma, pos, context, typ, hid
+
+    # --- definition dictionaries ---
+    #
+    # A definition (monolingual) dictionary entry has its meanings in
+    # <dg> nodes directly under <e> (as opposed to <mg><tg><t> in
+    # translation dictionaries), and idioms in <ig>. See the schema in
+    # e.g. dict-sme/schema/dict-sme.rnc. These are always computed: for
+    # translation dictionaries they just come out empty, because those don't
+    # have <dg> directly under <e>.
+
+    @staticmethod
+    def _node_text(node):
+        """All text in node and its descendants, whitespace-normalized."""
+        return " ".join("".join(node.itertext()).split())
+
+    @staticmethod
+    def _d_ref(node):
+        """A <d_ref>: a link to another entry, or to one of its <dg>s."""
+        return {
+            "lemma": node.get("lemma"),
+            "pos": node.get("pos"),
+            "type": node.get("type", False),
+            "hid": node.get("hid", False),
+            "dg_id": node.get("dg_id", False),
+            "text": EntryNodeIterator._node_text(node),
+        }
+
+    @classmethod
+    def _segments(cls, d):
+        """Split a <d> with mixed content into its text and <d_ref> parts,
+        in order, so templates can render the refs as links in place:
+
+            [{"text": "..."}, {"ref": d_ref}, {"text": "..."}, ...]
+
+        Whitespace runs are collapsed like in `_node_text()`, so joining the
+        texts (and the refs' texts) gives the same string as `_node_text(d)`.
+        """
+        parts = []  # (is_ref, text_or_node)
+        if d.text:
+            parts.append((False, d.text))
+        for child in d:
+            if child.tag == "d_ref":
+                parts.append((True, child))
+            elif child.text:
+                parts.append((False, "".join(child.itertext())))
+            if child.tail:
+                parts.append((False, child.tail))
+
+        segments = []
+        for i, (is_ref, value) in enumerate(parts):
+            if is_ref:
+                segments.append({"ref": cls._d_ref(value)})
+                continue
+            text = " ".join(value.split())
+            # keep a single space where the original had whitespace next to
+            # a neighbouring part
+            if i > 0 and value[:1].isspace():
+                text = " " + text
+            if i < len(parts) - 1 and value[-1:].isspace() and text.strip():
+                text = text + " "
+            if text.strip() or (0 < i < len(parts) - 1 and value.isspace()):
+                segments.append({"text": text if text.strip() else " "})
+        return segments
+
+    def definition_groups(self, entry):
+        """Parse the <dg /> nodes of a definition dictionary entry into a list
+        of dicts:
+
+            {
+              "id": "a",
+              "definitions": [
+                  {"text": "...", "refs": [d_ref, ...], "segments": [...]},
+              ],
+              "synonyms": [d_ref, ...],
+              "antonyms": [d_ref, ...],
+              "examples": ["...", ...],
+            }
+
+        where d_ref is a dict as returned by `_d_ref()`, and segments is the
+        definition split into text and refs, see `_segments()`. Empty <d/> nodes are
+        skipped. A <dg> is kept as long as it has any content: in dict-sme
+        many <dg>s are works in progress, with examples but only an empty
+        <d/>. Those come out with `"definitions": []`, and it's up to the
+        template to decide whether to show them. Completely empty <dg>s are
+        dropped.
+        """
+        groups = []
+        for dg in entry.findall("dg"):
+            definitions = []
+            for d in dg.findall("d"):
+                text = self._node_text(d)
+                if text:
+                    refs = [self._d_ref(r) for r in d.findall("d_ref")]
+                    definitions.append(
+                        {"text": text, "refs": refs, "segments": self._segments(d)}
+                    )
+
+            examples = [
+                self._node_text(x) for x in dg.findall("xg/x") if self._node_text(x)
+            ]
+            synonyms = [self._d_ref(r) for r in dg.findall("syng/d_ref")]
+            antonyms = [self._d_ref(r) for r in dg.findall("antg/d_ref")]
+
+            if not (definitions or examples or synonyms or antonyms):
+                continue
+
+            groups.append(
+                {
+                    "id": dg.get("id", False),
+                    "definitions": definitions,
+                    "synonyms": synonyms,
+                    "antonyms": antonyms,
+                    "examples": examples,
+                }
+            )
+        return groups
+
+    def idioms(self, entry):
+        """Parse the <ig /> nodes of a definition dictionary entry:
+
+            [{"idiom": "...",
+              "definitions": [{"text": "...", "examples": ["...", ...]}]}]
+
+        Only definition-style idioms (<ig><i/><idg><id/><ix/></idg></ig>) are
+        parsed. Translation dictionaries also have <ig>, but as
+        <ig><i/><it/></ig> (idiom + translation), which templates already
+        render directly from the node (see idioms.macro).
+        """
+        idioms = []
+        for ig in entry.xpath("ig[idg]"):
+            i = ig.find("i")
+            if i is None or not self._node_text(i):
+                continue
+            definitions = []
+            for idg in ig.findall("idg"):
+                _id = idg.find("id")
+                text = self._node_text(_id) if _id is not None else ""
+                examples = [
+                    self._node_text(ix)
+                    for ix in idg.findall("ix")
+                    if self._node_text(ix)
+                ]
+                if text or examples:
+                    definitions.append({"text": text, "examples": examples})
+            idioms.append({"idiom": self._node_text(i), "definitions": definitions})
+        return idioms
 
     # anders: rewrote logic
     # def tg_nodes(self, entry):
@@ -250,6 +397,12 @@ class SimpleJSON(EntryNodeIterator):
             right_text = flatten([a for a, b, c in translations])
             right_langs = flatten([c for a, b, c in translations])
 
+        definitions = self.definition_groups(e)
+        if not right_text and definitions:
+            # Definition dictionary: no translations, so show the
+            # definitions where the reader expects translations.
+            right_text = [d["text"] for dg in definitions for d in dg["definitions"]]
+
         return {
             "lemma": lemma,
             # anders: NDS-reader uses this endpoint, and the javascript
@@ -262,6 +415,8 @@ class SimpleJSON(EntryNodeIterator):
             "lang": right_langs,
             "hid": lemma_hid,
             "input": self.query_kwargs.get("user_input", ""),
+            "definitions": definitions,
+            "idioms": self.idioms(e),
         }
 
 
@@ -455,6 +610,8 @@ class FrontPageFormat(EntryNodeIterator):
             "pos": lemma_pos,
             "right": right_nodes,
             "lang": right_langs,
+            "definitions": self.definition_groups(e),
+            "idioms": self.idioms(e),
             "hid": lemma_hid,
             "entry_hash": entry_hash,
         }
@@ -517,8 +674,12 @@ class DetailedFormat(FrontPageFormat):
             "pos": lemma_pos,
             "right": right_nodes,
             "lang": right_langs,
+            "definitions": self.definition_groups(e),
+            "idioms": self.idioms(e),
             "hid": lemma_hid,
             "entry_hash": hash_node(e),
+            # all lemmas of the entry (spelling variants), lemma is the first
+            "lemmas": [l.text for l in e.iterfind("lg/l")],
             "input": (lemma, lemma_pos, "", lemma_type),
             "node": e,
         }

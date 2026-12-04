@@ -1,0 +1,145 @@
+{# Macros for rendering entries of definition (monolingual) dictionaries,
+   such as dict-sme. Used by `definition_dict_entry.template` and
+   `definition_dict_detail_entry.template`, which NDS uses in place of
+   `entry.template` and `detail_entry.template` when the dictionary has
+   `type: definition` in the config.
+
+   The entry is parsed with the `definition_groups` and `definition_idioms`
+   filters (see EntryNodeIterator.definition_groups() and .idioms() in
+   nds_lexicon/formatters.py), not with xpath, so all templates agree on
+   what an entry contains.
+#}
+
+{%- from "tts.macro" import tts_button with context -%}
+
+{# Languages that have text-to-speech buttons #}
+{%- set tts_langs = ["sme", "SoMe", "sma"] -%}
+
+{# Anchor id of a definition group, so d_ref with dg_id can link to it #}
+{%- macro dg_anchor(lemma, pos, dg_id) -%}
+    dg-{{ lemma }}-{{ pos }}-{{ dg_id }}
+{%- endmacro -%}
+
+{# Link to the entry (or one of its definition groups) a <d_ref> points to.
+   If that entry isn't shown in the dictionary (e.g. it has no definition
+   yet), the ref is shown as plain text. #}
+{%- macro ref_link(ref) -%}
+    {%- if ref|definition_ref_exists -%}
+        {{ ref_anchor(ref) }}
+    {%- else -%}
+        <span class="ref" lang="{{ _from }}">{{ ref.text or ref.lemma }}</span>
+        {%- if ref.hid %}<sub>{{ ref.hid }}</sub>{% endif -%}
+    {%- endif -%}
+{%- endmacro -%}
+
+{%- macro ref_anchor(ref) -%}
+    {%- set url = url_for('.detailed_language_pair_search', _from=_from, _to=_to, wordform=ref.lemma, format='html') -%}
+    {%- set url = url ~ '?no_compounds=true&lemma_match=true' -%}
+    {%- if ref.pos %}{% set url = url ~ '&pos_filter=' ~ ref.pos %}{% endif -%}
+    {%- if ref.dg_id %}{% set url = url ~ '#' ~ dg_anchor(ref.lemma, ref.pos, ref.dg_id) %}{% endif -%}
+    <a href="{{ url }}" lang="{{ _from }}">{{ ref.text or ref.lemma }}</a>
+    {%- if ref.hid %}<sub>{{ ref.hid }}</sub>{% endif -%}
+{%- endmacro -%}
+
+{# The head word: all lemma variants, homograph number, and pos #}
+{%- macro head(lexicon_entry) -%}
+    {%- set pos = lexicon_entry|xpath('lg/@pos')|first -%}
+    {%- for l in lexicon_entry|xpath('lg/l') -%}
+        {%- if not loop.first %} / {% endif -%}
+        <span lang="{{ _from }}">{{ l|text }}</span>
+        {%- if l.get('hid') %}<sub>&thinsp;{{ l.get('hid') }}</sub>{% endif -%}
+    {%- endfor -%}
+    {%- if pos %} (<span lang="{{ current_locale }}">{{ pos|tagfilter(_from, _to) }}</span>){% endif -%}
+{%- endmacro -%}
+
+{# The definition groups (<dg>) of an entry, as a numbered list.
+
+   A group may lack a definition (in dict-sme, many only have examples or
+   synonyms while the definition is being written), then the rest is shown.
+#}
+{%- macro definitions(lexicon_entry) -%}
+    {%- set lemma = lexicon_entry|xpath('lg/l')|first|text -%}
+    {%- set pos = lexicon_entry|xpath('lg/@pos')|first -%}
+    {%- set groups = lexicon_entry|definition_groups -%}
+    {%- if groups %}
+    <ul class="meanings definitions">
+        {%- for dg in groups %}
+        <li{% if dg.id %} id="{{ dg_anchor(lemma, pos, dg.id) }}"{% endif %}>
+            {%- if groups|length > 1 %}{{ loop.index }}. {% endif -%}
+            {%- if dg.definitions %}
+            <span class="definition" lang="{{ _from }}">
+                {%- for d in dg.definitions -%}
+                    {%- if not loop.first %}; {% endif -%}
+                    {%- for seg in d.segments -%}
+                        {%- if seg.ref %}{{ ref_link(seg.ref) }}{% else %}{{ seg.text }}{% endif -%}
+                    {%- endfor -%}
+                {%- endfor -%}
+            </span>
+            {%- endif %}
+
+            {%- if dg.synonyms %}
+            <div class="synonyms">
+                <span lang="{{ current_locale }}">{% trans %}Synonyms{% endtrans %}:</span>
+                {% for ref in dg.synonyms %}{{ ref_link(ref) }}{% if not loop.last %}, {% endif %}{% endfor %}
+            </div>
+            {%- endif %}
+
+            {%- if dg.antonyms %}
+            <div class="antonyms">
+                <span lang="{{ current_locale }}">{% trans %}Antonyms{% endtrans %}:</span>
+                {% for ref in dg.antonyms %}{{ ref_link(ref) }}{% if not loop.last %}, {% endif %}{% endfor %}
+            </div>
+            {%- endif %}
+
+            {%- if dg.examples %}
+            <div class="example_set">
+                <blockquote class="examples">
+                    <dl>
+                    {%- for x in dg.examples %}
+                        <dt lang="{{ _from }}">{{ x }}{% if _from in tts_langs %} {{ tts_button(x, _from) }}{% endif %}</dt>
+                    {%- endfor %}
+                    </dl>
+                </blockquote>
+            </div>
+            {%- endif %}
+        </li>
+        {%- endfor %}
+    </ul>
+    {%- endif %}
+{%- endmacro -%}
+
+{# Idioms (<ig><i/><idg><id/><ix/></idg></ig>) of an entry #}
+{%- macro idioms(lexicon_entry) -%}
+    {%- set idioms = lexicon_entry|definition_idioms -%}
+    {%- if idioms %}
+    <div class="idioms">
+        <h5 lang="{{ current_locale }}">{% trans %}Idioms and fixed expressions{% endtrans %}</h5>
+        <ul class="meanings">
+        {%- for idiom in idioms %}
+            <li>
+                <strong lang="{{ _from }}">{{ idiom.idiom }}</strong>
+                {%- if _from in tts_langs %} {{ tts_button(idiom.idiom, _from) }}{% endif %}
+                {%- for idg in idiom.definitions %}
+                    {%- if idg.text %}
+                    <div class="definition" lang="{{ _from }}">{% if idiom.definitions|length > 1 %}{{ loop.index }}. {% endif %}{{ idg.text }}</div>
+                    {%- endif %}
+                    {%- if idg.examples %}
+                    <div class="example_set">
+                        <blockquote class="examples">
+                            <dl>
+                            {%- for x in idg.examples %}
+                                <dt lang="{{ _from }}">{{ x }}</dt>
+                            {%- endfor %}
+                            </dl>
+                        </blockquote>
+                    </div>
+                    {%- endif %}
+                {%- endfor %}
+            </li>
+        {%- endfor %}
+        </ul>
+    </div>
+    {%- endif %}
+{%- endmacro -%}
+
+{# vim: set ts=4 sw=4 tw=72 syntax=jinja : #}

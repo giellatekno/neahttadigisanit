@@ -79,6 +79,20 @@ def register_filters(app):
         _n = NAMES.get(s, NAMES.get(g.orig_from, s))
         return lazy_gettext(_n)
 
+    @app.template_filter("pair_label")
+    def pair_label(iso_pair, arrow="→"):
+        """Display name of a language pair, e.g. "North Sámi → Norwegian".
+        Definition (monolingual) dictionaries are shown as e.g.
+        "North Sámi (definitions)"."""
+        from flask import current_app
+        from flask_babel import gettext
+
+        _from, _to = iso_pair
+        from_name = append_language_names_i18n(_from)
+        if current_app.config.is_definition_dictionary(_from, _to):
+            return gettext("%(language)s (definitions)", language=from_name)
+        return f"{from_name} {arrow} {append_language_names_i18n(_to)}"
+
     @app.template_filter("sneak_in_link")
     def sneak_in_link(s, link_src):
         """Split a string at the first parenthesis, if the string contains
@@ -155,7 +169,7 @@ def register_filters(app):
             if end == -1:
                 break
 
-            s = s[:start] + s[end + 1:]
+            s = s[:start] + s[end + 1 :]
 
         return s.strip()
 

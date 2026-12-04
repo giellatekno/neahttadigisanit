@@ -64,9 +64,9 @@
                                 <ul>
                                 {%- for iso_pair, pair_options in grouped_items -%}
                                     {% if pair_options.input_variants %}
-                                        <li><a href="#" class="icon icon-arrow-left">{{ iso_pair[0]|iso_to_i18n }} &rarr; {{ iso_pair[1]|iso_to_i18n }}</a>
+                                        <li><a href="#" class="icon icon-arrow-left">{{ iso_pair|pair_label }}</a>
                                             <div class="mp-level">
-                                                <h2 lang="{{ current_locale }}">{{ iso_pair[0]|iso_to_i18n }} &rarr; {{ iso_pair[1]|iso_to_i18n }}</h2>
+                                                <h2 lang="{{ current_locale }}">{{ iso_pair|pair_label }}</h2>
                                                 <a class="mp-back" href="#" lang="{{ current_locale }}">{% trans %}Back{% endtrans %}</a>
                                                 <ul>
                                                     <li>
@@ -87,7 +87,7 @@
                                     {% if not pair_options.input_variants %}
                                         <li>
                                             <a href="{{ url_for('.canonical_root_search_pair', _from=iso_pair[0], _to=iso_pair[1]) }}" class="block_title">
-                                                <span lang="{{ current_locale }}">{{ iso_pair[0]|iso_to_i18n }} &rarr; {{ iso_pair[1]|iso_to_i18n }}</span>
+                                                <span lang="{{ current_locale }}">{{ iso_pair|pair_label }}</span>
                                             </a>
                                         </li>
                                     {% endif %}

@@ -110,6 +110,31 @@
                       "description": "Target language of the dictionary. That is, in 'xxx -> yyy' notation, the 'yyy' language.",
                       "type": "string"
                   },
+                  "type": {
+                      "description": "Kind of dictionary. 'translation' (default) is a bilingual dictionary, with <mg><tg><t> meanings. 'definition' is a monolingual dictionary, with <dg><d> definitions directly under <e>; source and target must then be the same language.",
+                      "type": "string",
+                      "enum": ["translation", "definition"]
+                  },
+                  "borrow_lemma_attributes": {
+                      "description": "Only for 'type: definition'. Copy attributes of <l> from another dictionary in this config, for entries with the same lemma and pos. E.g. 'context', which selects paradigms (impersonal verbs, ...) and pronoun hints in paradigms, but which the definition dictionary sources don't have. Attributes the entry already has are kept. If the other dictionary has different values for the same lemma and pos, nothing is copied.",
+                      "type": "object",
+                      "properties": {
+                          "from": {
+                              "description": "The dictionary to copy from, as [source, target]",
+                              "type": "array",
+                              "items": {"type": "string"},
+                              "minItems": 2,
+                              "maxItems": 2,
+                              "examples": [["sme", "nob"]]
+                          },
+                          "attributes": {
+                              "type": "array",
+                              "items": {"type": "string"},
+                              "examples": [["context"]]
+                          }
+                      },
+                      "required": ["from", "attributes"]
+                  },
                   "dict_source": {
                       "description": "If the dictionary source xml files reside in dict-SOURCE-mul, instead of dict-SOURCE-TARGET, set this field to 'multi'. Otherwise, leave out the field completely.",
                       "type": "string"

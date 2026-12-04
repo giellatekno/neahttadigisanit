@@ -441,6 +441,16 @@ class ParadigmConfig:
             template_context["lexicon"] = node
             template_context["analyses"] = analyses
 
+            # An entry may have several lemmas (spelling variants, e.g.
+            # <l>firtet</l><l>virtet</l> in dict-sme), and `lemma` from the
+            # xpath context is the first one. Use the one that was analysed.
+            if node is not None:
+                node_lemmas = node.xpath("lg/l/text()")
+                for a in analyses or []:
+                    if getattr(a, "lemma", None) in node_lemmas:
+                        template_context["lemma"] = a.lemma
+                        break
+
             rendered = template.render(**template_context)
             if return_template:
                 return rendered, path

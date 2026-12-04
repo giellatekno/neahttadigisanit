@@ -306,25 +306,18 @@ def _compile_dicts(project, force=None, no_xmllint=False):
             print(CYAN("skipped"), "(no updates)")
             n_no_updates += 1
         else:
-            if not no_xmllint:
-                # double negative, so: do xmllint
-                n_entries, errors = merge_giella_dicts(
-                    src_dir,
-                    compiled_file.resolve(),
-                    return_errors=True,
-                    print_errors=False,
-                    dtd_validate=True,
-                    write_file_on_errors=False,
-                )
-            else:
-                n_entries, errors = merge_giella_dicts(
-                    src_dir,
-                    compiled_file.resolve(),
-                    return_errors=True,
-                    print_errors=False,
-                    dtd_validate=False,
-                    write_file_on_errors=False,
-                )
+            # Definition dictionaries (e.g. dict-sme) have no DTD, they are
+            # described by a RelaxNG schema (schema/*.rnc) in their repo.
+            # TODO: validate those against the .rnc instead (jing/trang)
+            dtd_validate = not no_xmllint and not d.is_definition
+            n_entries, errors = merge_giella_dicts(
+                src_dir,
+                compiled_file.resolve(),
+                return_errors=True,
+                print_errors=False,
+                dtd_validate=dtd_validate,
+                write_file_on_errors=False,
+            )
             if errors:
                 print(RED("failed"))
                 for file, error_msg in errors:

@@ -218,6 +218,21 @@ Dictionaries:
         source scripts/venv/bin/activate
         python3 scripts/xlsx2xml.py inc/A_V_Saami_Spanish.xlsx src/sme-spa.xml
 
+  # sme definition (monolingual) dictionary, from dict-sme. Not active yet,
+  # see neahtta/DEFINITIONS_DICT.md in the repository root. To activate,
+  # copy it, uncommented, into the live sanit.config.yaml.
+  # - source: sme
+  #   target: sme
+  #   type: definition
+  #   dict_source: "repo:dict-sme"
+  #   path: 'dicts/sme-sme.xml'
+  #   autocomplete: false
+  #   # dict-sme has no `context` on <l>, which selects paradigms (impersonal
+  #   # verbs, ...) and the pronoun hints in paradigms, so take it from sme-nob
+  #   borrow_lemma_attributes:
+  #     from: [sme, nob]
+  #     attributes: [context]
+
 ReaderConfig:
   Settings:
     api_host: "sanit.oahpa.no"

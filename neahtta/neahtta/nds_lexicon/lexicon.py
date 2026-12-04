@@ -6,6 +6,32 @@ DEFAULT_XPATHS = {
     "pos": "lg/l/@pos",
 }
 
+# The kinds of dictionaries NDS knows about (the `type` field of a
+# Dictionaries entry in the config file).
+#   translation: the classic bilingual dictionary, source -> target, where
+#                meanings are <mg><tg xml:lang="..."><t/></tg></mg>
+#   definition:  a monolingual dictionary (e.g. dict-sme), where meanings are
+#                <dg><d/><xg><x/></xg></dg> directly under <e>. In the config,
+#                source and target are the same language.
+DICT_TYPE_TRANSLATION = "translation"
+DICT_TYPE_DEFINITION = "definition"
+DICT_TYPES = (DICT_TYPE_TRANSLATION, DICT_TYPE_DEFINITION)
+
+# Per-type overrides of DEFAULT_XPATHS. In definition dictionaries, pos is on
+# <lg>, not <l>, because all lemma variants of an entry share the pos.
+DICT_TYPE_XPATHS = {
+    DICT_TYPE_TRANSLATION: {},
+    DICT_TYPE_DEFINITION: {
+        "pos": "lg/@pos",
+    },
+}
+
+
+def default_xpaths_for_type(dict_type):
+    xpaths = DEFAULT_XPATHS.copy()
+    xpaths.update(DICT_TYPE_XPATHS.get(dict_type, {}))
+    return xpaths
+
 
 def hash_node(node):
     # anders: used in a template, where it is concatenated with a string, so
@@ -280,6 +306,7 @@ class XMLDict:
         options = {} if options is None else options
         xpaths = DEFAULT_XPATHS.copy()
         xpaths.update(**options)
+        self.xpaths = xpaths
 
         if tree:
             self.tree = tree
@@ -311,23 +338,25 @@ class XMLDict:
             f".//e[starts-with({xpaths['pos']}, $lemma)]"
         )
 
+        # NB: the test is on each <l> (lg/l[re:test(text(), ...)]), not on
+        # re:test(lg/l/text(), ...), which only tests the first <l> of the
+        # entry. Entries can have several <l> (spelling variants, e.g.
+        # <l>firtet</l><l>virtet</l> in dict-sme), all of them should be found.
         self.lemma = etree.XPath(
-            ".//e[re:test(lg/l/text(), $lemma, 'i')]",
+            ".//e[lg/l[re:test(text(), $lemma, 'i')]]",
             namespaces={"re": regexpNS},
         )
 
         self.lemmaPOS = etree.XPath(
-            ".//e[re:test(lg/l/text(), $lemma, 'i') and " + _re_pos_match + "]",
-            # ".//e[lg/l/text() = $lemma and " + _re_pos_match + "]",
+            ".//e[lg/l[re:test(text(), $lemma, 'i')] and " + _re_pos_match + "]",
             namespaces={"re": regexpNS},
         )
 
         self.lemmaPOSAndType = etree.XPath(
             " and ".join(
                 [
-                    ".//e[re:test(lg/l/text(), $lemma, 'i')",
-                    _re_pos_match,
-                    "lg/l/@type = $_type]",
+                    ".//e[lg/l[re:test(text(), $lemma, 'i') and @type = $_type]",
+                    _re_pos_match + "]",
                 ]
             ),
             namespaces={"re": regexpNS},
@@ -404,12 +433,114 @@ class XMLDict:
     def lookupOtherLemmaAttr(self, **attrs):
         attr_conditions = []
         for k, v in attrs.items():
-            attr_conditions.append(f"lg/l/@{k} = '{v}'")
+            if k == "pos":
+                # pos is not on lg/l in all dictionary types
+                attr_conditions.append(f"{self.xpaths['pos']} = '{v}'")
+            else:
+                attr_conditions.append(f"lg/l/@{k} = '{v}'")
         attr_conditions = " and ".join(attr_conditions)
 
         _xpath_expr = f".//e[{attr_conditions}]"
         _xp = etree.XPath(_xpath_expr, namespaces={"re": regexpNS})
         return _xp(self.tree)
+
+
+class DefinitionXMLDict(XMLDict):
+    """A definition (monolingual) dictionary, e.g. dict-sme.
+
+    Most entries in these dictionaries are still lemma-only, so on load we
+    remove every entry that doesn't have anything to show: a definition, an
+    example, a synonym or antonym, or an idiom. Doing it on the tree means
+    lookups, autocomplete, browsing and the reader all agree on which
+    entries exist.
+    """
+
+    # An <e> is shown if it matches this. Keep in sync with what
+    # EntryNodeIterator.definition_groups() and .idioms() keep.
+    HAS_CONTENT = " or ".join(
+        [
+            "dg/d[normalize-space()]",
+            "dg/xg/x[normalize-space()]",
+            "dg/syng/d_ref",
+            "dg/antg/d_ref",
+            "ig[idg]",
+        ]
+    )
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        root = self.tree.getroot()
+        for e in root.xpath(f"e[not({self.HAS_CONTENT})]"):
+            root.remove(e)
+
+        # Definition dictionaries have pos on <lg> (shared by all lemma
+        # variants), while the rest of NDS (paradigm templates and paradigm
+        # rule files in all projects, source formatters, ...) reads it from
+        # lg/l/@pos. Copy it down, so all of that works unchanged.
+        for lg in root.iterfind("e/lg"):
+            pos = lg.get("pos")
+            if pos:
+                for l in lg.iterfind("l"):
+                    if not l.get("pos"):
+                        l.set("pos", pos)
+
+        # (lemma, pos) of every remaining entry, so that links to other
+        # entries (<d_ref>) can be checked
+        self.lemma_pos_index = {
+            (l.text, e.find("lg").get("pos"))
+            for e in root.iterfind("e")
+            for l in e.iterfind("lg/l")
+        }
+
+    def borrow_lemma_attributes(self, other, attributes):
+        """Copy `attributes` of <l> from the XMLDict `other` (e.g. sme-nob),
+        for lemmas with the same text and pos. Used for data the definition
+        dictionary sources don't have, such as `context` (selects paradigms
+        and pronoun hints in paradigms).
+
+        This is done per entry: the values `other` has for all the entry's
+        lemmas (spelling variants) are collected, and if there is exactly one,
+        it is set on all of the entry's <l> that don't have the attribute
+        already. If there are several (homographs, or variants that disagree),
+        nothing is copied, as we can't know which one applies.
+
+        Returns a dict attribute -> number of entries it was copied to.
+        """
+        values = {attr: {} for attr in attributes}
+        for l in other.tree.iterfind("e/lg/l"):
+            key = (l.text, l.get("pos"))
+            for attr in attributes:
+                values[attr].setdefault(key, set()).add(l.get(attr))
+
+        copied = {attr: 0 for attr in attributes}
+        for lg in self.tree.iterfind("e/lg"):
+            ls = lg.findall("l")
+            for attr in attributes:
+                found = set()
+                for l in ls:
+                    found |= values[attr].get((l.text, l.get("pos")), set())
+                if len(found) != 1:
+                    continue
+                (value,) = found
+                if value is None:
+                    continue
+                missing = [l for l in ls if l.get(attr) is None]
+                for l in missing:
+                    l.set(attr, value)
+                if missing:
+                    copied[attr] += 1
+        return copied
+
+    def has_entry(self, lemma, pos=None):
+        if pos:
+            return (lemma, pos) in self.lemma_pos_index
+        return any(lemma == _lemma for _lemma, _ in self.lemma_pos_index)
+
+
+def xml_dict_class_for_type(dict_type):
+    if dict_type == DICT_TYPE_DEFINITION:
+        return DefinitionXMLDict
+    return XMLDict
 
 
 class AutocompleteFilters:
@@ -518,6 +649,7 @@ class ReverseLookups(XMLDict):
     1. don't use entries with reverse="no" at entry level
     2. search by e/mg/tg/t/text() instead of /e/lg/l/text()
     """
+
     # trond: this seems unused
 
     def cleanEntry(self, e):
@@ -564,18 +696,36 @@ class Lexicon:
         language_pairs = {}
         for langpair, path in settings.dictionaries.items():
             options = settings.dictionary_options.get(langpair, {})
+            cls = xml_dict_class_for_type(settings.dictionary_types.get(langpair))
 
             # anders: the paths have changed
-            d = XMLDict(filename=f"neahtta/{path}", options=options)
+            d = cls(filename=f"neahtta/{path}", options=options)
             language_pairs[langpair] = d
 
         alternate_dicts = {}
         for langpair, opts in settings.variant_dictionaries.items():
             # anders: paths have changed
             filename = "neahtta/" + opts.get("path")
-            options = settings.dictionary_options.get(langpair, {})
-            d = XMLDict(filename=filename, options=options)
+            # variants share the xpath options of the dictionary they are a
+            # variant of (dictionary_options only has keys for real pairs)
+            options = settings.dictionary_options.get(
+                langpair
+            ) or settings.dictionary_options.get(opts.get("orig_pair"), {})
+            orig_type = settings.dictionary_types.get(opts.get("orig_pair"))
+            d = xml_dict_class_for_type(orig_type)(filename=filename, options=options)
             alternate_dicts[langpair] = d
+
+        # Definition dictionaries may borrow lemma attributes from another
+        # dictionary (see `borrow_lemma_attributes` in the config)
+        for langpair, (from_pair, attrs) in settings.borrowed_lemma_attributes.items():
+            copied = language_pairs[langpair].borrow_lemma_attributes(
+                language_pairs[from_pair], attrs
+            )
+            print(
+                f"{'-'.join(langpair)}: borrowed lemma attributes from "
+                f"{'-'.join(from_pair)}: "
+                + ", ".join(f"{attr} ({n})" for attr, n in copied.items())
+            )
 
         langs_and_alternates = {}
         langs_and_alternates.update(language_pairs)
