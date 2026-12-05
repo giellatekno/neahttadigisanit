@@ -123,34 +123,6 @@
 
 {% endif -%}
 
-{% macro link_lemma_paradigm(lemma_par, msd_par) -%}
-    {% if not orig_from %}
-        {% set orig_from = _from %}
-    {% endif %}
-    {%- set korp_opts = current_pair_settings.korp_options %}
-    {% if korp_opts.lemma_search_path and lemma_par -%}
-        {% set l_host = current_pair_settings.korp_search_host %}
-        {% set query_path = 'cqp|[lemma = "INPUT_LEMMA" & msd = "INPUT_MSD"]' %}
-
-        {% set search_path = korp_opts.lemma_search_path %}
-
-        {% if korp_opts.korp_parallel %}
-            {% set search_path = korp_opts.bilingual_wordform_search_path
-                        .replace('TARGET_LANG_ISO', orig_from) %}
-            {% set query_path = 'cqp|[lemma = "INPUT_LEMMA" & msd = "INPUT_MSD"]' %}
-        {% endif %}
-
-        {% set query = search_path.replace(
-            'SEARCH_QUERY',
-            query_path.replace(
-                'INPUT_LEMMA',
-                lemma_par
-            ).replace('INPUT_MSD',
-            msd_par)|urlencode_quote(safe="#/"))
-        %}
-    {%- endif %}
-{%- endmacro %}
-
 {## Paradigm link macro ##}
 {%- macro full_paradigm_link() %}
             {# URLFOR #}
@@ -207,14 +179,12 @@
             {% endfor %}
 
             {% if present_forms and present_forms != '-' %}
-                {% set s_display = link_lemma_paradigm(lemma, msd_var_prs[0]|string) %}
                 <td lang="{{ _from }}">{{ present_forms|join('<br />', attribute='form')|safe }}</td>
                 {% else %}
                 <td lang="{{ _from }}">&mdash;</td>
             {% endif %}
 
             {% if preterite_forms and preterite_forms != '-' %}
-                {% set s_display = link_lemma_paradigm(lemma, msd_var_prt[0]|string) %}
                 <td lang="{{ _from }}">{{ preterite_forms|join('<br />', attribute='form')|safe }}</td>
             {% else %}
                 <td lang="{{ _from }}">&mdash;</td>
@@ -260,14 +230,12 @@
             {% endfor %}
 
             {% if subjunctive_forms and subjunctive_forms != '-' %}
-                {% set s_display = link_lemma_paradigm(lemma, msd_var_prs[0]|string) %}
                 <td lang="{{ _from }}">{{ subjunctive_forms|join('<br />', attribute='form')|safe }}</td>
             {% else %}
                 <td lang="{{ _from }}">&mdash;</td>
             {% endif %}
 
             {% if imperative_forms and imperative_forms != '-' %}
-                {% set s_display = link_lemma_paradigm(lemma, msd_var_prs[0]|string) %}
                 <td lang="{{ _from }}">{{ imperative_forms|join('<br />', attribute='form')|safe }}</td>
             {% else %}
                 <td lang="{{ _from }}">&mdash;</td>
