@@ -70,11 +70,20 @@ Dictionaries:
         description: !gettext "Standard"
         example: !gettext "(<em>âäáčđŋšž</em>)"
         short_name: "smn"
+        onscreen_keyboard: &SMN_KEYS
+          - "â"
+          - "č"
+          - "đ"
+          - "ŋ"
+          - "š"
+          - "ž"
+          - "ä"
+          - "á"
       - type: "mobile"
         description: !gettext "Mobile friendly"
         example: !gettext "(incl. <em>aaacdnsz</em>)"
         short_name: "smnM"
-        # onscreen_keyboard: *SMN_KEYS
+        onscreen_keyboard: *SMN_KEYS
 
   - source: fin
     target: smn
@@ -97,11 +106,12 @@ Dictionaries:
         description: !gettext "Standard"
         example: !gettext "(<em>âäáčđŋšž</em>)"
         short_name: "smn"
+        onscreen_keyboard: *SMN_KEYS
       - type: "mobile"
         description: !gettext "Mobile friendly"
         example: !gettext "(incl. <em>aaacdnsz</em>)"
         short_name: "smnM"
-        # onscreen_keyboard: *SMN_KEYS
+        onscreen_keyboard: *SMN_KEYS
 
   - source: sme
     target: smn
@@ -109,6 +119,19 @@ Dictionaries:
     show_korp_search: True
     korp_search_host: "https://gtweb.uit.no/korp/sme"
     corpora: 'NOB2SME_ADMIN_20191210-NOB,NOB2SME_BIBLE_20191210-NOB,NOB2SME_FACTA_20191210-NOB,NOB2SME_SCIENCE_20191210-NOB,NOB2SME_LAWS_20191210-NOB,NOB2SME_MIXED_20191210-NOB,NOB2SME_ADMIN_20191210-SME,NOB2SME_BIBLE_20191210-SME,NOB2SME_FACTA_20191210-SME,NOB2SME_SCIENCE_20191210-SME,NOB2SME_LAWS_20191210-SME,NOB2SME_MIXED_20191210-SME'
+    input_variants:
+      - type: "standard"
+        description: !gettext "Standard"
+        example: "(<em>áčđŋšŧž</em>)"
+        short_name: "sme"
+        onscreen_keyboard: &SME_KEYS
+          - "á"
+          - "č"
+          - "đ"
+          - "ŋ"
+          - "š"
+          - "ŧ"
+          - "ž"
 
   # the build script will not find these ones, because the name ends with
   # "M", and no such dictionaries exist - but that's fine, because the build
