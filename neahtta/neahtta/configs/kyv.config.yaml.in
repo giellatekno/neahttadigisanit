@@ -126,7 +126,6 @@ Dictionaries:
     path: 'dicts/kpv-all.xml'
     show_korp_search: True
     korp_search_host: "https://gtweb.uit.no/korp/kpv"
-    is_korp_default_lang: True
     corpora: 'KPV_FICTI_20201209,KPV_LAWS_20201209,KPV_WIKIPEDIA_20201209,KPV_FACTA_20201209'
     start_query: 'https://gtweb.uit.no/korp/kpv?command=query&corpus='
     input_variants: &KOMI_VARIANTS
@@ -174,7 +173,6 @@ Dictionaries:
     input_variants: *KOMI_VARIANTS
     show_korp_search: True
     korp_search_host: "https://gtweb.uit.no/korp/kpv"
-    is_korp_default_lang: True
     corpora: 'KPV_FICTI_20201209,KPV_LAWS_20201209,KPV_WIKIPEDIA_20201209,KPV_FACTA_20201209'
     start_query: 'https://gtweb.uit.no/korp/kpv?command=query&corpus='
 
@@ -186,7 +184,6 @@ Dictionaries:
     target: rus
     path: 'dicts/kpv-rus.xml'
     show_korp_search: True
-    is_korp_default_lang: True
     input_variants: *KOMI_VARIANTS
     korp_search_host: "https://gtweb.uit.no/korp/kpv"
     corpora: 'KPV_FICTI_20201209,KPV_LAWS_20201209,KPV_WIKIPEDIA_20201209,KPV_FACTA_20201209'
@@ -248,7 +245,6 @@ Dictionaries:
     input_variants: *KOMI_VARIANTS
     show_korp_search: True
     korp_search_host: "https://gtweb.uit.no/korp/kpv"
-    is_korp_default_lang: True
     corpora: 'KPV_FICTI_20201209,KPV_LAWS_20201209,KPV_WIKIPEDIA_20201209,KPV_FACTA_20201209'
     start_query: 'https://gtweb.uit.no/korp/kpv?command=query&corpus='
 
@@ -289,7 +285,6 @@ Dictionaries:
     path: 'dicts/koi-kpv.xml'
     show_korp_search: True
     korp_search_host: "https://gtweb.uit.no/korp/koi"
-    is_korp_default_lang: True
     corpora: 'KOI_WIKIPEDIA_20201209'
     start_query: 'https://gtweb.uit.no/korp/koi?command=query&corpus='
 
@@ -299,7 +294,6 @@ Dictionaries:
     input_variants: *KOMI_VARIANTS
     show_korp_search: True
     korp_search_host: "https://gtweb.uit.no/korp/kpv"
-    is_korp_default_lang: True
     corpora: 'KPV_FICTI_20201209,KPV_LAWS_20201209,KPV_WIKIPEDIA_20201209,KPV_FACTA_20201209'
     start_query: 'https://gtweb.uit.no/korp/kpv?command=query&corpus='
 

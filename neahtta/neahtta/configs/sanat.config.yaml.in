@@ -126,7 +126,6 @@ Dictionaries:
     path: 'dicts/fkv-nob.xml'
     show_korp_search: True
     korp_search_host: "https://gtweb.uit.no/korp/fkv"
-    is_korp_default_lang: True
     corpora: 'FKV_ADMIN_20210319,FKV_BIBLE_20210319,FKV_FACTA_20210319,FKV_FICTI_20210319,FKV_NEWS_20210319'
     start_query: 'https://gtweb.uit.no/korp/fkv?command=query&corpus='
     input_variants: &spell_relax_fkv
@@ -143,7 +142,6 @@ Dictionaries:
     target: fkv
     path: 'dicts/nob-fkv.xml'
     show_korp_search: True
-    is_korp_default_lang: True
     korp_parallel: True
     korp_search_host: "https://gtweb.uit.no/f_korp/"
     link_corpus_parameter: "nob2fkv_admin_20210319-nob,nob2fkv_bible_20210319-nob,nob2fkv_facta_20210319-nob,nob2fkv_ficti_20210319-nob,nob2fkv_news_20210319-nob"

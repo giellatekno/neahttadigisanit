@@ -48,12 +48,7 @@ def external_korp_url(pair_details, user_input):
     link_corpus_param = pair_details.get("link_corpus_parameter")
 
     # TODO: original pair, if current pair is variant
-    if korp_opts.get("is_korp_default_lang"):
-        url_pattern = korp_opts.get("wordform_search_path_default_lang")
-    else:
-        url_pattern = korp_opts.get("wordform_search_path").replace(
-            "TARGET_LANG_ISO", g.orig_from
-        )
+    url_pattern = korp_opts.get("wordform_search_path")
 
     if korp_opts.get("korp_parallel"):
         url_pattern = korp_opts.get("bilingual_wordform_search_path").replace(
@@ -687,14 +682,11 @@ class Config(Config):
 
             _default_korp = {
                 "lemma_search_path": "/#/?page=0&search_tab=1&search=cqp&cqp=SEARCH_QUERY",
-                "lemma_search_path_default_lang": "/#/?page=0&search_tab=1&search=cqp&cqp=SEARCH_QUERY",
                 "lemma_search_query": '[lemma = "INPUT_LEMMA"]',
-                "wordform_search_path": "/#/?search=word|USER_INPUT",
-                "wordform_search_path_default_lang": "/#/?search=word|USER_INPUT&page=0",
+                "wordform_search_path": "/#/?search=word|USER_INPUT&page=0",
                 "bilingual_wordform_search_path": "/?mode=parallel#parallel_corpora=TARGET_LANG_ISO&page=0&search=SEARCH_QUERY",
                 "bilingual_wordform_search_query": 'cqp|[(word = "USER_INPUT")]',
                 "lemma_search_delimiter": "] [lemma = ",
-                "is_korp_default_lang": dict_def.get("is_korp_default_lang", False),
                 "korp_parallel": dict_def.get("korp_parallel", False),
                 "corpora": dict_def.get("corpora", False),
                 "start_query": dict_def.get("start_query", False),

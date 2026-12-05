@@ -128,10 +128,6 @@
                   "show_korp_search": {
                       "type": "boolean"
                   },
-                  "is_korp_default_lang": {
-                      "description": "anders: what is this?",
-                      "type": "boolean"
-                  },
                   "corpora": {
                       "description": "Comma-separated string of korp names.",
                       "type": "string",

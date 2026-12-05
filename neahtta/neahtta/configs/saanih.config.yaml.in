@@ -82,7 +82,6 @@ Dictionaries:
     path: 'dicts/fin-smn.xml'
     autocomplete: true
     show_korp_search: True
-    is_korp_default_lang: True
     korp_parallel: True
     korp_search_host: "https://gtweb.uit.no/old_korp"
     link_corpus_parameter: 'fin2smn_20170828-fin%,fin2smn_20170828-smn'
