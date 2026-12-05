@@ -681,9 +681,9 @@ class Config(Config):
                 sys.exit()
 
             _default_korp = {
-                "lemma_search_path": "/#/?page=0&search_tab=1&search=cqp&cqp=SEARCH_QUERY",
+                "lemma_search_path": "#search=cqp&cqp=SEARCH_QUERY",
                 "lemma_search_query": '[lemma = "INPUT_LEMMA"]',
-                "wordform_search_path": "/#/?search=word|USER_INPUT&page=0",
+                "wordform_search_path": "#search=word|USER_INPUT",
                 "bilingual_wordform_search_path": "/?mode=parallel#search=cqp|SEARCH_QUERY&cqp_nob=SEARCH_QUERY",
                 "bilingual_wordform_search_query": '[(word = "USER_INPUT")]',
                 "lemma_search_delimiter": "] [lemma = ",
