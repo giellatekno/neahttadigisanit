@@ -200,7 +200,6 @@ Dictionaries:
     show_korp_search: True
     korp_search_host: "https://gtweb.uit.no/korp/vro"
     corpora: 'VRO_WIKIPEDIA_20210319'
-    start_query: 'https://gtweb.uit.no/korp/vro?command=query&corpus='
     input_variants:
       - type: "standard"
         description: !gettext "Standard"
@@ -222,8 +221,7 @@ Dictionaries:
   #   show_korp_search: True
   #   korp_search_host: "https://gtweb.uit.no/korp/vro"
   #   corpora: 'VRO_WIKIPEDIA_20210319'
-  #   start_query: 'https://gtweb.uit.no/korp/vro?command=query&corpus='
-
+  #
   # vot
   - source: vot
     target: est

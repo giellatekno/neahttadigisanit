@@ -684,12 +684,11 @@ class Config(Config):
                 "lemma_search_path": "/#/?page=0&search_tab=1&search=cqp&cqp=SEARCH_QUERY",
                 "lemma_search_query": '[lemma = "INPUT_LEMMA"]',
                 "wordform_search_path": "/#/?search=word|USER_INPUT&page=0",
-                "bilingual_wordform_search_path": "/?mode=parallel#parallel_corpora=TARGET_LANG_ISO&page=0&search=SEARCH_QUERY",
+                "bilingual_wordform_search_path": "/?mode=parallel#search=cqp&cqp_nob=SEARCH_QUERY",
                 "bilingual_wordform_search_query": 'cqp|[(word = "USER_INPUT")]',
                 "lemma_search_delimiter": "] [lemma = ",
                 "korp_parallel": dict_def.get("korp_parallel", False),
                 "corpora": dict_def.get("corpora", False),
-                "start_query": dict_def.get("start_query", False),
             }
 
             _pair_options = {
