@@ -684,8 +684,8 @@ class Config(Config):
                 "lemma_search_path": "/#/?page=0&search_tab=1&search=cqp&cqp=SEARCH_QUERY",
                 "lemma_search_query": '[lemma = "INPUT_LEMMA"]',
                 "wordform_search_path": "/#/?search=word|USER_INPUT&page=0",
-                "bilingual_wordform_search_path": "/?mode=parallel#search=cqp&cqp_nob=SEARCH_QUERY",
-                "bilingual_wordform_search_query": 'cqp|[(word = "USER_INPUT")]',
+                "bilingual_wordform_search_path": "/?mode=parallel#search=cqp|SEARCH_QUERY&cqp_nob=SEARCH_QUERY",
+                "bilingual_wordform_search_query": '[(word = "USER_INPUT")]',
                 "lemma_search_delimiter": "] [lemma = ",
                 "korp_parallel": dict_def.get("korp_parallel", False),
                 "corpora": dict_def.get("corpora", False),
@@ -711,7 +711,7 @@ class Config(Config):
                 korp_opts["bilingual_wordform_search_path"] = (
                     korp_opts.get("bilingual_wordform_search_path")
                     .replace("mode=parallel", "mode=parallel_fin")
-                    .replace("parallel_corpora", "parallel_fin_corpora")
+                    .replace("cqp_nob", "cqp_fin")
                 )
 
             _par_defs[key] = _pair_options
