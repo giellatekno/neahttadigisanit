@@ -649,8 +649,36 @@ class XFST:
         result2 = analysis if isinstance(analysis, list) else [analysis]
 
         assert result1 == result2, "new code does the same as old code"
-        return result2
 
+        # anders: newer attempt at rewrite. Still not happy, still unresolved
+        # issues, still problems understanding the absolute complete picture.
+        # commited -- but not in use yet.
+        # _cmp = self.options.get("compoundBoundary")
+        # if not _cmp:
+        #     return [analysis]
+        # is_cmp = "Cmp" in analysis
+
+        # if isinstance(_cmp, str):
+        #     _cmp = [_cmp]
+
+        # for boundary in _cmp:
+        #     if boundary not in analysis:
+        #         continue
+        #     analysis = analysis.split(boundary)
+        #     # anders: this is buggy, but another bug depends on it...sort of
+        #     # claude: Not every boundary is a compound boundary (e.g.
+        #     # "+Use/Circ#"), so only mark the last part as a compound (ⓒ, or
+        #     # ⓓ/ⓛ for derivations) when the analysis has a Cmp tag. Crude:
+        #     # any "Cmp" substring anywhere counts.
+        #     if not is_cmp:
+        #         continue
+        #     last = analysis[-1]
+        #     analysis[-1] = f"{last}+\u24d2"
+        #     if (i := last.find("Der")) >= 0:
+        #         analysis[-1] = f"{last[:i]}\u24D3+{last[i:]}+\u24DB"
+
+        # return analysis if isinstance(analysis, list) else [analysis]
+        return result2
 
     def clean(self, _output):
         """
@@ -855,7 +883,7 @@ class PyHFST(XFST):
 
 
 class Morphology:
-    def __init__(self, languagecode, tagsets:dict = None):
+    def __init__(self, languagecode, tagsets: dict = None):
         tagsets = {} if tagsets is None else tagsets
         self.tagsets = Tagsets(tagsets)
 
